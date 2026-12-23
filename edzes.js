@@ -1,21 +1,24 @@
 /* ÓRA. Időbélyegből számol, ezért háttérben sem csúszik el. */
 let act=null,ac=null,lock=null,wl='',tick=null,li=-1,lc=0;
-const beep=(n,f,d)=>{if(act?.mute)return;try{for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.32;o.frequency.value=f;g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}}catch(e){}try{navigator.vibrate?.(d>.4?[300,100,300]:80)}catch(e){}};
-async function wake(){try{lock=await navigator.wakeLock.request('screen');wl=''}catch(e){wl='Hagyd bekapcsolva a képernyőt, különben nem hallod a jelzést.'}$('rw').textContent=wl}
+/* HANG. A telefon elaltathatja (másik app, újraindulás): minden jelzés előtt felébresztjük, és ha nem megy, kiírjuk. */
+let rajt=0;const hangkesz=async()=>{try{if(!ac||ac.state=='closed')ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!='running')await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,700))]);return ac.state=='running'}catch(e){return false}};
+const beep=async(n,f,d)=>{if(act?.mute)return;try{navigator.vibrate?.(d>.4?[300,100,300]:80)}catch(e){}if(!await hangkesz())return;try{for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+.04+i*.32;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}}catch(e){}};
+const jel=()=>{const t=act.mute?'A hang ki van kapcsolva.':ac?.state!='running'?'Koppints a képernyőre, különben nem hallod a jelzést.':Date.now()-rajt<9000?'Most sípolt egyet. Ha nem hallottad, hangosítsd fel a telefon médiahangját.':wl;if($('rw').textContent!=t)$('rw').textContent=t};
+async function wake(){try{lock=await navigator.wakeLock.request('screen');wl=''}catch(e){wl='Hagyd bekapcsolva a képernyőt, különben nem hallod a jelzést.'}}
 const el=()=>(act.acc+(act.on?Date.now()-act.on:0))/1000,wr=()=>actment();
 function where(){let e=el()+act.skip;const s=P[act.step].s;for(let i=0;i<s.length;i++){const d=Math.abs(s[i])*60;if(e<d)return{i,left:d-e,m:s[i]};e-=d}return null}
-function start(n){act={step:n,acc:0,on:Date.now(),skip:0,cut:{},laps:0,date:ds(),mute:!!S().nema};wr();show()}
-function show(){$('tst')?.remove();if(!P[act.step]){act=null;wr();return}if(act.form)return form();try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}$('run').hidden=false;$('rp').innerHTML=palya(P[act.step].s,true);li=where()?.i??-1;wake();clearInterval(tick);tick=setInterval(paint,200);paint();$('lap').focus()}
-function paint(){const w=where(),s=P[act.step].s;if(!w)return finish(true);if(w.i!=li){li=w.i;beep(w.m>0?3:2,w.m>0?990:560,.5)}const c=Math.ceil(w.left);if(c<=3&&c!=lc&&act.on)beep(1,760,.12);lc=c;
+function start(n){act={step:n,acc:0,on:Date.now(),skip:0,cut:{},laps:0,date:ds(),mute:!!S().nema};wr();rajt=Date.now();show();beep(1,880,.35)}
+function show(){$('tst')?.remove();if(!P[act.step]){act=null;wr();return}if(act.form)return form();hangkesz();$('run').hidden=false;$('rp').innerHTML=palya(P[act.step].s,true);li=where()?.i??-1;wake();clearInterval(tick);tick=setInterval(paint,200);paint();$('lap').focus()}
+function paint(){const w=where(),s=P[act.step].s;if(!w)return finish(true);jel();if(w.i!=li){li=w.i;beep(w.m>0?3:2,w.m>0?990:560,.5)}const c=Math.ceil(w.left);if(c<=3&&c!=lc&&act.on)beep(1,760,.12);lc=c;
  $('run').className=w.m>0?'r':'';$('mk').setAttribute('stroke-dashoffset',-Math.min(99.9,(el()+act.skip)/(sum(s)*60)*100));$('rk').textContent=!act.on?'Szünet':w.m>0?'Fuss lassan':w.i==0&&s.length>1?'Bemelegítő séta':w.i==s.length-1&&s.length>1?'Levezető séta':'Séta';$('rt').textContent=mmss(w.left);
  const nx=s[w.i+1];$('rn').textContent=nx?`Utána ${hu(Math.abs(nx))} perc ${nx>0?'futás':'séta'}`:'Ez az utolsó szakasz';$('rs').textContent=`${w.i+1}. szakasz a ${s.length} közül, még ${mmss(sum(s)*60-el()-act.skip)}`;
  $('lap').innerHTML=`Megvan egy kör<span>${hu(act.laps)} kör, ${S().lap?'':'kb. '}${hu(act.laps*lapM())} m</span>`;$('ps').textContent=act.on?'Szünet':'Folytatom';$('sn').textContent=act.mute?'Hang be':'Hang ki'}
 function finish(full){const e=el(),w=where();let t=e+act.skip,run=0,mx=0,cut=false;P[act.step].s.forEach((m,i)=>{const d=Math.abs(m)*60,g=Math.max(0,Math.min(d,t)-(act.cut[i]||0));t-=d;if(m>0){run+=g;mx=Math.max(mx,g)}if(act.cut[i]>5)cut=true});
  clearInterval(tick);try{lock?.release()}catch(x){}if(full)beep(4,880,.6);act.on=null;act.acc=e*1000;act.form={step:act.step,date:act.date,min:Math.max(1,Math.round(e/60)),laps:act.laps||'',km:'',runMin:Math.round(run/6)/10,maxRun:Math.round(mx/6)/10,full:full&&!cut,feel:'',note:''};wr();$('run').hidden=true;form()}
 const tap=(i,f)=>$(i).onclick=()=>{f();if(act&&!act.form){wr();paint()}};
-tap('lap',()=>{act.laps++;try{navigator.vibrate?.(40)}catch(e){}});tap('hf',()=>act.laps+=.5);tap('un',()=>act.laps=Math.max(0,act.laps-1));tap('sn',()=>act.mute=!act.mute);
-tap('ps',()=>{if(act.on){act.acc+=Date.now()-act.on;act.on=null}else{act.on=Date.now();ac?.resume()}});tap('sk',()=>{const w=where();if(w){act.cut[w.i]=w.left;act.skip+=w.left+.01}});$('en').onclick=()=>finish(false);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&act&&!act.form&&!$('run').hidden){wake();ac?.resume()}});
+tap('lap',()=>{act.laps++;try{navigator.vibrate?.(40)}catch(e){}});tap('hf',()=>act.laps+=.5);tap('un',()=>act.laps=Math.max(0,act.laps-1));tap('sn',()=>{act.mute=!act.mute;beep(1,880,.35)});
+tap('ps',()=>{if(act.on){act.acc+=Date.now()-act.on;act.on=null}else{act.on=Date.now()}});tap('sk',()=>{const w=where();if(w){act.cut[w.i]=w.left;act.skip+=w.left+.01}});$('en').onclick=()=>finish(false);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&act&&!act.form&&!$('run').hidden){wake();hangkesz()}});$('run').addEventListener('click',hangkesz,true);
 /* ÓRA FÁJLJA. Csak az összesítést vesszük át, az útvonalat nem tároljuk. */
 const bad=t=>{throw{hu:t}};
 function fit(b){const v=new DataView(b),n=v.byteLength;if(n<14||v.getUint32(8,true)!==0x5449462e)bad('nem érvényes FIT fájl');let p=v.getUint8(0);const e=p+v.getUint32(4,true),D={},out=[];if(e>n)bad('a FIT fájl csonka');
