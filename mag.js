@@ -13,6 +13,12 @@ add('7. lépcső',3,'25 perc futás egyben',[25]);add('8. lépcső',3,'28 perc f
 const sum=a=>a.reduce((x,y)=>x+Math.abs(y),0),hu=(n,d=1)=>Number(n).toLocaleString('hu-HU',{minimumFractionDigits:0,maximumFractionDigits:d}),num=s=>{s=String(s).trim().replace(',','.');return s===''?null:/^\d+(\.\d+)?$/.test(s)?+s:NaN};
 const ds=(d=new Date)=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),pd=s=>new Date(s+'T12:00'),dd=(a,b)=>Math.round((pd(b)-pd(a))/864e5),plus=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)},mon=s=>plus(s,-((pd(s).getDay()+6)%7)),dn=s=>pd(s).toLocaleDateString('hu-HU',{month:'short',day:'numeric'});
 const mmss=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+/* SÉTA VAGY FUTÁS: mért futásidő szerint, ha nincs, a terv alkalma, végül a tempó szerint (10 perc/km vagy lassabb: séta) */
+const seta=r=>r.runMin!=null&&r.min?r.runMin<r.min*.1:r.step!=null&&P[r.step]?P[r.step].s.length==1:!!(r.km&&r.min/r.km>=10);
+/* EGY EDZÉS: az aznapi órafelvételek, ha legfeljebb 30 perc telt el köztük. Csak megjelenítéskor vonjuk össze, a tárolt felvételek (db) változatlanok. */
+function edz(l){const g=[];for(const r of [...l].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.start||a.at||0)-(b.start||b.at||0))){const e=g.at(-1),x=e?.db.at(-1),k=x?.start&&r.start?(r.start-x.start)/6e4-x.min:NaN;
+ if(e&&e.date==r.date&&k>=-1&&k<=30&&!(r.step!=null&&e.db.some(q=>q.step!=null)))e.db.push(r);else g.push({date:r.date,db:[r]})}
+ return g.map(e=>{const d=e.db,o=f=>d.some(r=>r[f]!=null)?d.reduce((a,r)=>a+(r[f]||0),0):null;if(d.length>1)Object.assign(e,{start:d[0].start,min:o('min'),km:o('km'),runMin:o('runMin'),maxRun:Math.max(...d.map(r=>r.maxRun||0))||null,est:d.some(r=>r.est),step:d.find(r=>r.step!=null)?.step??null});else Object.assign(e,d[0]);e.seta=seta(e);return e})}
 /* EDZŐ */
 const ok=r=>r.full&&(r.feel=='konnyu'||r.feel=='jo');
 function pos(){const s=S(),l=L().filter(r=>r.step!=null),x=l[l.length-1];if(s.pos!=null&&(!x||s.posAt>x.at))return s.pos;return x?ok(x)?x.step+1:x.step:KEZD[s.szint]||0}
@@ -21,7 +27,7 @@ const lapM=()=>S().lap||400;
 function lvl(){const n=pos(),p=P[n],l=L().filter(r=>r.step!=null&&!(S().posAt>r.at)),[a,b]=l.slice(-2);if(!p||!b||dd(b.date,ds())>10)return null;const t=x=>P[x.step]?.t;
  if(!ok(a)&&!ok(b)&&a.step==b.step&&b.step==n){let i=n;while(i>0&&P[i-1].t==p.t)i--;if(!i)return null;i--;while(i>0&&P[i-1].t==P[i].t)i--;return{k:'down',to:i}}
  if(t(a)==p.t&&t(b)==p.t&&n>b.step&&[a,b].every(x=>x.full&&x.feel=='konnyu')){const i=P.findIndex((q,j)=>j>n&&q.t!=p.t);if(i<0)return null;if(a.hr&&b.hr&&b.hr-a.hr>5)return{k:'hr',d:b.hr-a.hr};return{k:'up',to:i,hr:!!(a.hr&&b.hr)}}return null}
-function coach(){const l=L(),t=ds(),x=l[l.length-1],s=S(),wk=l.filter(r=>r.date>=mon(t)&&r.date<=t).length,gap=x?dd(x.date,t):null;
+function coach(){const l=L(),t=ds(),x=l[l.length-1],s=S(),wk=edz(l.filter(r=>r.date>=mon(t)&&r.date<=t)).length,gap=x?dd(x.date,t):null;
  if(s.skip==t&&gap!==0)return{k:'skip',h:'Holnap folytatjuk',p:'Semmi baj, a terved nem csúszik el. Ugyanez az edzés vár.'};
  if(gap===0)return{k:'rest',h:'Mára megvan',p:'Holnap pihenj, a tested ilyenkor erősödik.'};if(gap===1)return{k:'rest',h:'Ma pihenőnap',p:'Tegnap edzettél. Két edzés között legyen egy nap szünet.'};
  if(wk>=3)return{k:'rest',h:'Erre a hétre kész',p:'Megvolt a heti 3 edzés. Hétfőn folytatjuk.'};return{k:'go',gap,wk}}
