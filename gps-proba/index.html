@@ -1,0 +1,10 @@
+<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';media-src blob:;img-src data:;base-uri 'none';form-action 'none'"><title>GPS próba</title><link rel="stylesheet" href="gps.css"></head><body><main>
+<h1>GPS próba</h1>
+<section id="elo"><p>Azt mérjük, hogy zárolt képernyővel is követ-e a telefon, és hallod-e a jelzést zene közben. A helyadataid nem hagyják el a telefont, és az oldal nem tárolja őket.</p>
+<label class="fajl" for="zene">Zene választása a telefonról</label><input id="zene" type="file" accept="audio/*" multiple><p id="zn">Nem kötelező. Zene nélkül is indíthatod.</p>
+<button id="indul" class="fo">Indítás</button></section>
+<section id="fut" hidden><p class="nagy"><b id="tav">0</b> m</p><p id="all">Várom a GPS-t.</p>
+<ol><li>Várj, amíg a GPS pontos.</li><li>Zárold a képernyőt, tedd el a telefont.</li><li>Sétálj 5-10 percet. 100 méterenként sípol: az 1. után egyet, a 2. után kettőt, legfeljebb ötöt.</li><li>Oldd fel, és nyomd meg a Befejezem gombot.</li></ol>
+<button id="kov" hidden>Következő szám</button><button id="vege" class="fo">Befejezem</button></section>
+<section id="ered" hidden><h2 id="itel"></h2><p id="magy"></p><dl id="adat"></dl><p id="kerd">Hallottad a sípolást zárolt képernyőnél?</p><p>Készíts erről egy képernyőképet, és küldd el.</p><button id="ujra">Új próba</button></section>
+<p id="hiba" role="alert"></p></main><script src="gps.js"></script></body></html>
